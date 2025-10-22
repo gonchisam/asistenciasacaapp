@@ -1,0 +1,47 @@
+name: asistenciasacaapp
+description: "aqui desarrollamos la app para nuestra modalidad de titulacion"
+
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: '>=3.2.3 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+  # Para hacer llamadas HTTP a tu API de Laravel
+  http: ^1.2.1
+
+  # Para guardar el token de autenticación de forma segura
+  flutter_secure_storage: ^9.0.0
+
+  # Para manejar el estado de autenticación (saber si el usuario está logueado)
+  provider: ^6.1.2
+
+  # Para obtener la geolocalización (lo usaremos después)
+  geolocator: ^11.0.0
+
+  # (Opcional, pero útil para mostrar alertas bonitas)
+  # quickalert: ^1.1.0
+
+  quickalert: ^1.1.0 # <-- AÑADE ESTA LÍNEA
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^3.0.0
+  flutter_launcher_icons: ^0.13.1 # <-- AÑADE ESTA LÍNEA
+
+flutter_launcher_icons:
+  android: "ic_launcher"
+  ios: true
+  image_path: "assets/logo/logo-saca.png" # <-- ¡LA RUTA A TU LOGO!
+  min_sdk_android: 21
+
+flutter:
+  uses-material-design: true
+
+  assets:
+    - assets/logo/
