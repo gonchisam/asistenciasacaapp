@@ -10,7 +10,10 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-
+  pdf: ^3.10.8         # Paquete para CREAR el documento PDF
+  printing: ^5.12.0    # Paquete para MOSTRAR/COMPARTIR/IMPRIMIR el PDF
+  device_info_plus: ^9.1.2 # O la versión más reciente que encuentres
+  cupertino_icons: ^1.0.2
   # Para hacer llamadas HTTP a tu API de Laravel
   http: ^1.2.1
 
@@ -27,6 +30,8 @@ dependencies:
   # quickalert: ^1.1.0
 
   quickalert: ^1.1.0 # <-- AÑADE ESTA LÍNEA
+
+  intl: ^0.18.1 # Para formatear fechas (DateFormat)
 
 dev_dependencies:
   flutter_test:

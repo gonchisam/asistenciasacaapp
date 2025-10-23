@@ -4,15 +4,17 @@ class Estudiante {
   final int id;
   final String uid;
   final String nombre;
-  final String? primerApellido;   // <-- Corregido: Permite null
-  final String? segundoApellido;  // <-- Corregido: Permite null
-  final String? ci;                 // <-- Corregido: Permite null
-  final String? correo;             // <-- Corregido: Permite null
+  final String? primerApellido;
+  final String? segundoApellido;
+  final String? ci;
+  final String? correo;
   final String? carrera;
   final String? celular;
   final String? fechaNacimiento;
   final String? sexo;
-  final int? anio;
+  // --- ¡CORREGIDO! De int? a String? ---
+  final String? anio;
+  // --- FIN CORRECCIÓN ---
 
   Estudiante({
     required this.id,
@@ -30,7 +32,6 @@ class Estudiante {
   });
 
   // Constructor factory para crear una instancia desde el JSON de la API
-  // AHORA ES A PRUEBA DE NULLS
   factory Estudiante.fromJson(Map<String, dynamic> json) {
     // Función helper para convertir a String de forma segura
     String? asString(dynamic value) {
@@ -45,9 +46,9 @@ class Estudiante {
     }
 
     return Estudiante(
-      id: asInt(json['id']) ?? 0, // Id no debería ser null, pero por si acaso
-      uid: asString(json['uid']) ?? '', // Uid no debería ser null
-      nombre: asString(json['nombre']) ?? 'Sin Nombre', // Nombre no debería ser null
+      id: asInt(json['id']) ?? 0,
+      uid: asString(json['uid']) ?? '',
+      nombre: asString(json['nombre']) ?? 'Sin Nombre',
       primerApellido: asString(json['primer_apellido']),
       segundoApellido: asString(json['segundo_apellido']),
       ci: asString(json['ci']),
@@ -56,7 +57,9 @@ class Estudiante {
       celular: asString(json['celular']),
       fechaNacimiento: asString(json['fecha_nacimiento']),
       sexo: asString(json['sexo']),
-      anio: asInt(json['año']),
+      // --- ¡CORREGIDO! Usa asString en lugar de asInt ---
+      anio: asString(json['año']), // Lee el JSON 'año' como String
+      // --- FIN CORRECCIÓN ---
     );
   }
 

@@ -6,6 +6,7 @@ import 'package:quickalert/quickalert.dart'; // Para Alertas
 
 import '../provider/auth_provider.dart';
 import '../models/estudiante.dart';
+import './historial_screen.dart'; // <-- ¡IMPORTANTE! Importar la nueva pantalla
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -20,7 +21,7 @@ class _HomeScreenState extends State<HomeScreen> {
   bool _isSalidaLoading = false;
 
   /// Método principal para manejar el registro de asistencia
-  // ¡CAMBIO! Ahora recibe 'authProvider' como argumento
+  // ... (Tu método _handleMarcarAsistencia queda igual)
   Future<void> _handleMarcarAsistencia(
       String accion, AuthProvider authProvider) async {
     // 1. Mostrar indicador de carga
@@ -72,7 +73,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   /// --- Lógica de Geolocalización (Geolocator) ---
-  /// Determina la posición actual del dispositivo.
+  // ... (Tu método _determinarPosicion queda igual)
   Future<Position> _determinarPosicion() async {
     bool serviceEnabled;
     LocationPermission permission;
@@ -105,6 +106,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
   // --- Fin Lógica de Geolocalización ---
 
+
   @override
   Widget build(BuildContext context) {
     // ¡CORRECCIÓN! Envolvemos el Scaffold en un Consumer
@@ -131,7 +133,24 @@ class _HomeScreenState extends State<HomeScreen> {
           appBar: AppBar(
             title: const Text('Mi Perfil de Asistencia'),
             actions: [
-              // Botón de Cerrar Sesión
+
+              // --- ¡NUEVO BOTÓN DE HISTORIAL! ---
+              IconButton(
+                icon: const Icon(Icons.history_rounded), // Icono de historial
+                tooltip: 'Ver Historial',
+                onPressed: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      // Navegamos a la nueva pantalla
+                      builder: (context) => const HistorialScreen(),
+                    ),
+                  );
+                },
+              ),
+              // --- FIN DEL NUEVO BOTÓN ---
+
+              // Botón de Cerrar Sesión (Existente)
               IconButton(
                 icon: const Icon(Icons.logout),
                 tooltip: 'Cerrar Sesión',
@@ -195,8 +214,11 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  // ... (Tus widgets helper _buildInfoCard, _buildInfoRow, _buildAsistenciaButton quedan igual)
+
   /// Widget helper para la tarjeta de info
   Widget _buildInfoCard(BuildContext context, Estudiante estudiante) {
+    // ... (Tu método existente)
     return Card(
       elevation: 3,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
@@ -242,6 +264,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   /// Widget helper para las filas de info
   Widget _buildInfoRow(IconData icon, String label, String value) {
+    // ... (Tu método existente)
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 6.0),
       child: Row(
@@ -273,6 +296,7 @@ class _HomeScreenState extends State<HomeScreen> {
     required bool isLoading,
     required VoidCallback onPressed,
   }) {
+    // ... (Tu método existente)
     return ElevatedButton.icon(
       style: ElevatedButton.styleFrom(
         backgroundColor: color,
