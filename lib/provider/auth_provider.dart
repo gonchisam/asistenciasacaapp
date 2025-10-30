@@ -72,8 +72,8 @@ class AuthProvider with ChangeNotifier {
     }
   }
 
-  /// Inicia sesión con correo, CI y Device ID. Devuelve null si es exitoso, o el mensaje de error si falla.
-  // --- ¡MÉTODO LOGIN MODIFICADO PARA ACEPTAR deviceId y MEJORAR ERRORES! ---
+  /// Inicia sesión con correo, CI y Device ID.
+  /// Devuelve null si es exitoso, o el mensaje de error si falla.
   Future<String?> login(String correo, String ci, String deviceId) async {
     _status = AuthStatus.loading;
     notifyListeners();
@@ -81,11 +81,9 @@ class AuthProvider with ChangeNotifier {
     try {
       // Llama al ApiService pasando todos los datos necesarios
       final responseData = await _apiService.login(correo, ci, deviceId);
-
       // Si login() tuvo éxito, ApiService devuelve los datos
       _token = responseData['token'];
       _estudiante = Estudiante.fromJson(responseData['estudiante']);
-
       // Guarda el token para futuras sesiones
       await _storageService.saveToken(_token!);
       // Configura el token en ApiService para futuras llamadas
@@ -105,19 +103,15 @@ class AuthProvider with ChangeNotifier {
       _status = AuthStatus.unauthenticated; // Marca como no autenticado
       notifyListeners();
 
-      // --- ¡CORRECCIÓN EN EL MANEJO DE ERRORES! ---
       // Devuelve directamente el mensaje de la excepción.
-      // ApiService ya se encarga de formatearlo correctamente.
       String errorMsg = e.toString();
       // Quita el prefijo "Exception: " si está presente
       if (errorMsg.startsWith('Exception: ')) {
         errorMsg = errorMsg.substring('Exception: '.length);
       }
       return errorMsg; // Devuelve el mensaje limpio a la pantalla de login
-      // --- FIN CORRECCIÓN ---
     }
   }
-  // --- FIN MÉTODO LOGIN MODIFICADO ---
 
   /// Cierra la sesión del usuario.
   Future<void> logout() async {
@@ -179,6 +173,25 @@ class AuthProvider with ChangeNotifier {
     } catch (e) {
       print("❌ Error en AuthProvider.getHistorial: $e");
       // Re-lanza la excepción para que el FutureBuilder en HistorialScreen la atrape
+      throw e;
+    }
+  }
+
+  // --- ¡NUEVO! MÉTODO PARA VERIFICAR ESTADO ---
+
+  /// Verifica con la API si el estudiante puede marcar asistencia ahora.
+  Future<Map<String, dynamic>> checkEstadoAsistencia() async {
+    if (!isLoggedIn || _token == null) {
+      print("❌ Intento de verificar estado sin estar autenticado.");
+      throw Exception('Usuario no autenticado.');
+    }
+
+    try {
+      // Llama al método del ApiService
+      return await _apiService.getEstadoAsistencia();
+    } catch (e) {
+      print("❌ Error en AuthProvider.checkEstadoAsistencia: $e");
+      // Re-lanza la excepción para que el FutureBuilder en HomeScreen la atrape
       throw e;
     }
   }

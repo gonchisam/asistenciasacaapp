@@ -15,7 +15,6 @@ class ApiService {
   // --- Método para establecer el token ---
   void setToken(String? token) {
     _token = token;
-    // Imprime solo una parte del token para seguridad
     print('🪙 Token establecido: ${token != null ? "***${token.substring(token.length - 5)}" : "null"}');
   }
 
@@ -168,7 +167,6 @@ class ApiService {
           'Authorization': 'Bearer $_token',
         },
       ).timeout(const Duration(seconds: 10));
-
       final data = jsonDecode(response.body);
 
       if (response.statusCode == 200 && data['success'] == true && data['estudiante'] != null) {
@@ -223,15 +221,11 @@ class ApiService {
     print('📍 Registrando asistencia: $accion...');
     final uri = Uri.parse('$_baseUrl/asistencia');
 
-    // Aquí podrías añadir el deviceId también si quieres validarlo en cada registro
-    // final String? deviceId = await _getDeviceIdFromStorageOrProvider(); // Necesitarías una forma de obtenerlo
     final body = jsonEncode({
       'accion': accion,
       'latitud': latitud,
       'longitud': longitud,
-      // 'device_id': deviceId, // Descomentar si lo implementas en backend
     });
-
     try {
       final response = await http.post(
         uri,
@@ -242,7 +236,6 @@ class ApiService {
         },
         body: body,
       ).timeout(const Duration(seconds: 15));
-
       final data = jsonDecode(response.body);
 
       // Código 201 (Created) es el éxito estándar para POST que crea algo
@@ -256,6 +249,8 @@ class ApiService {
           errorMessage = data['message'] ?? 'Acción denegada (posiblemente fuera de rango).';
         } else if (response.statusCode == 401) {
           errorMessage = 'Sesión inválida o expirada.';
+        } else if (response.statusCode == 409) { // <-- ¡NUEVO! Captura de duplicados
+          errorMessage = data['message'] ?? 'Asistencia duplicada.';
         }
         print('❌ Error al registrar asistencia: $errorMessage');
         throw Exception(errorMessage);
@@ -281,7 +276,6 @@ class ApiService {
     if (fechaFin != null) queryParams['fecha_fin'] = fechaFin;
 
     final uri = Uri.parse('$_baseUrl/historial').replace(queryParameters: queryParams);
-
     try {
       final response = await http.get(
         uri,
@@ -292,7 +286,6 @@ class ApiService {
       ).timeout(const Duration(seconds: 20)); // Historial puede tardar un poco más
 
       final data = jsonDecode(response.body);
-
       if (response.statusCode == 200 && data['success'] == true && data['historial'] != null) {
         print('✅ Historial recibido: ${data['historial'].length} registros.');
         // Convertimos la lista de JSONs a lista de objetos Asistencia
@@ -315,6 +308,45 @@ class ApiService {
       throw Exception('No se pudo cargar el historial.');
     }
   }
+
+  // --- ¡NUEVO! MÉTODO GET ESTADO ASISTENCIA ---
+  Future<Map<String, dynamic>> getEstadoAsistencia() async {
+    if (_token == null) throw Exception('No autenticado. Inicia sesión.');
+    print('🚦 Solicitando estado de asistencia...');
+    //Endpoint de tu API de Laravel [cite: 134]
+    final uri = Uri.parse('$_baseUrl/estado-asistencia');
+
+    try {
+      final response = await http.get(
+        uri,
+        headers: {
+          'Accept': 'application/json',
+          'Authorization': 'Bearer $_token',
+        },
+      ).timeout(const Duration(seconds: 10));
+
+      final data = jsonDecode(response.body);
+
+      if (response.statusCode == 200) {
+        print('✅ Estado recibido: ${data['puede_marcar']} - ${data['mensaje']}');
+        // Devuelve el JSON completo: { "puede_marcar": bool, "periodo_id": int, "mensaje": "..." } [cite: 80]
+        return data;
+      } else {
+        String errorMessage = data['message'] ?? 'Error ${response.statusCode}';
+        if (response.statusCode == 401) errorMessage = 'Sesión inválida.';
+        print('❌ Error al obtener estado: $errorMessage');
+        throw Exception(errorMessage);
+      }
+    } on SocketException catch (_) {
+      throw Exception('Error de conexión al verificar estado.');
+    } on TimeoutException catch (_) {
+      throw Exception('Tiempo de espera agotado al verificar estado.');
+    } catch (e) {
+      print('💥 Error inesperado (getEstadoAsistencia): $e');
+      throw Exception('No se pudo verificar el estado de asistencia.');
+    }
+  }
+
 } // Fin de la clase ApiService
 
 

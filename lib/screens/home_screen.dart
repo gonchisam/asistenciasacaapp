@@ -6,7 +6,7 @@ import 'package:quickalert/quickalert.dart'; // Para Alertas
 
 import '../provider/auth_provider.dart';
 import '../models/estudiante.dart';
-import './historial_screen.dart'; // <-- ¡IMPORTANTE! Importar la nueva pantalla
+import './historial_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -16,35 +16,40 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  // Estado para saber si los botones de asistencia están cargando
   bool _isEntradaLoading = false;
-  bool _isSalidaLoading = false;
+  late Future<Map<String, dynamic>> _estadoAsistenciaFuture;
+
+  @override
+  void initState() {
+    super.initState();
+    _iniciarVerificacionEstado();
+  }
+
+  /// Función para (re)iniciar la verificación de estado
+  void _iniciarVerificacionEstado() {
+    final authProvider = Provider.of<AuthProvider>(context, listen: false);
+    setState(() {
+      _estadoAsistenciaFuture = authProvider.checkEstadoAsistencia();
+    });
+  }
+
 
   /// Método principal para manejar el registro de asistencia
-  // ... (Tu método _handleMarcarAsistencia queda igual)
   Future<void> _handleMarcarAsistencia(
       String accion, AuthProvider authProvider) async {
-    // 1. Mostrar indicador de carga
+
     setState(() {
-      if (accion == 'ENTRADA') {
-        _isEntradaLoading = true;
-      } else {
-        _isSalidaLoading = true;
-      }
+      _isEntradaLoading = true;
     });
 
     try {
-      // 2. Obtener la ubicación
       final position = await _determinarPosicion();
-
-      // 3. ¡CORREGIDO! Usamos el provider que nos pasaron
       final response = await authProvider.registrarAsistencia(
         accion,
         position.latitude,
         position.longitude,
       );
 
-      // 5. Mostrar Alerta de Éxito
       if (mounted) {
         QuickAlert.show(
           context: context,
@@ -53,8 +58,10 @@ class _HomeScreenState extends State<HomeScreen> {
           text: response['message'] ?? 'Asistencia registrada correctamente.',
         );
       }
+
+      _iniciarVerificacionEstado();
+
     } catch (e) {
-      // 6. Mostrar Alerta de Error (ej. "Fuera de rango")
       if (mounted) {
         QuickAlert.show(
           context: context,
@@ -64,27 +71,22 @@ class _HomeScreenState extends State<HomeScreen> {
         );
       }
     } finally {
-      // 7. Ocultar indicador de carga
       setState(() {
         _isEntradaLoading = false;
-        _isSalidaLoading = false;
       });
     }
   }
 
-  /// --- Lógica de Geolocalización (Geolocator) ---
-  // ... (Tu método _determinarPosicion queda igual)
+  /// Lógica de Geolocalización (Geolocator)
   Future<Position> _determinarPosicion() async {
     bool serviceEnabled;
     LocationPermission permission;
 
-    // 1. Comprueba si los servicios de localización están activos.
     serviceEnabled = await Geolocator.isLocationServiceEnabled();
     if (!serviceEnabled) {
       return Future.error('Los servicios de localización están desactivados.');
     }
 
-    // 2. Comprueba los permisos
     permission = await Geolocator.checkPermission();
     if (permission == LocationPermission.denied) {
       permission = await Geolocator.requestPermission();
@@ -94,32 +96,24 @@ class _HomeScreenState extends State<HomeScreen> {
     }
 
     if (permission == LocationPermission.deniedForever) {
-      // Los permisos están denegados permanentemente.
       return Future.error(
           'Los permisos de localización están denegados permanentemente. Actívalos en la configuración.');
     }
 
-    // 3. Si todo está bien, obtiene la ubicación de alta precisión
     return await Geolocator.getCurrentPosition(
       desiredAccuracy: LocationAccuracy.high,
     );
   }
-  // --- Fin Lógica de Geolocalización ---
 
 
   @override
   Widget build(BuildContext context) {
-    // ¡CORRECCIÓN! Envolvemos el Scaffold en un Consumer
-    // para obtener el 'auth' de forma segura.
     return Consumer<AuthProvider>(
       builder: (context, auth, child) {
 
-        // Obtenemos el estudiante del provider
         final Estudiante? estudiante = auth.estudiante;
 
-        // Si el estudiante es nulo (no debería pasar si está autenticado)
         if (estudiante == null) {
-          // Esto puede pasar brevemente si el estado está cambiando.
           return const Scaffold(
             body: Center(
               child: CircularProgressIndicator(),
@@ -127,35 +121,34 @@ class _HomeScreenState extends State<HomeScreen> {
           );
         }
 
-        // Si tenemos estudiante, construimos la UI
         return Scaffold(
           backgroundColor: Colors.grey[100],
+
           appBar: AppBar(
             title: const Text('Mi Perfil de Asistencia'),
             actions: [
 
-              // --- ¡NUEVO BOTÓN DE HISTORIAL! ---
+              // --- Botón de Refresco ELIMINADO de aquí ---
+
+              // --- Botón de Historial (Existente) ---
               IconButton(
-                icon: const Icon(Icons.history_rounded), // Icono de historial
+                icon: const Icon(Icons.history_rounded),
                 tooltip: 'Ver Historial',
                 onPressed: () {
                   Navigator.push(
                     context,
                     MaterialPageRoute(
-                      // Navegamos a la nueva pantalla
                       builder: (context) => const HistorialScreen(),
                     ),
                   );
                 },
               ),
-              // --- FIN DEL NUEVO BOTÓN ---
 
               // Botón de Cerrar Sesión (Existente)
               IconButton(
                 icon: const Icon(Icons.logout),
                 tooltip: 'Cerrar Sesión',
                 onPressed: () {
-                  // Confirmación antes de salir
                   QuickAlert.show(
                     context: context,
                     type: QuickAlertType.confirm,
@@ -164,8 +157,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     confirmBtnText: 'Sí, Salir',
                     cancelBtnText: 'Cancelar',
                     onConfirmBtnTap: () {
-                      Navigator.of(context).pop(); // Cierra el diálogo
-                      // ¡CORRECCIÓN! Usamos el 'auth' del Consumer
+                      Navigator.of(context).pop();
                       auth.logout();
                     },
                   );
@@ -178,34 +170,112 @@ class _HomeScreenState extends State<HomeScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                // --- Tarjeta de Información del Estudiante ---
                 _buildInfoCard(context, estudiante),
 
                 const SizedBox(height: 24),
                 const Divider(),
                 const SizedBox(height: 24),
 
-                // --- Botón Marcar ENTRADA ---
-                _buildAsistenciaButton(
-                  context: context,
-                  accion: 'ENTRADA',
-                  icon: Icons.login,
-                  color: Colors.green,
-                  isLoading: _isEntradaLoading,
-                  onPressed: () => _handleMarcarAsistencia('ENTRADA', auth), // ¡Pasamos 'auth'!
+                // --- ÁREA DE BOTÓN INTELIGENTE ---
+                FutureBuilder<Map<String, dynamic>>(
+                  future: _estadoAsistenciaFuture,
+                  builder: (context, snapshot) {
+
+                    // --- Caso 1: Cargando el estado ---
+                    if (snapshot.connectionState == ConnectionState.waiting) {
+                      return const Center(
+                        child: Padding(
+                          padding: EdgeInsets.all(20.0),
+                          child: Column(
+                            children: [
+                              CircularProgressIndicator(),
+                              SizedBox(height: 16),
+                              Text("Verificando horario..."),
+                            ],
+                          ),
+                        ),
+                      );
+                    }
+
+                    // --- Caso 2: Error al cargar el estado ---
+                    if (snapshot.hasError) {
+                      return _buildBotonDeshabilitado(
+                        context: context,
+                        texto: 'Error al verificar. Toca refrescar.',
+                        color: Colors.grey,
+                        icon: Icons.wifi_off_rounded,
+                      );
+                    }
+
+                    // --- Caso 3: Datos recibidos ---
+                    if (snapshot.hasData) {
+                      final bool puedeMarcar = snapshot.data?['puede_marcar'] ?? false;
+                      final String mensajeApi = snapshot.data?['mensaje'] ?? 'Error';
+
+                      if (puedeMarcar) {
+                        return _buildAsistenciaButton(
+                          context: context,
+                          accion: 'ENTRADA',
+                          icon: Icons.login,
+                          color: Colors.green,
+                          isLoading: _isEntradaLoading,
+                          onPressed: () => _handleMarcarAsistencia('ENTRADA', auth),
+                        );
+                      }
+
+                      // Si NO puede marcar...
+                      String mensajeUI;
+                      IconData iconoUI;
+
+                      switch (mensajeApi) {
+                        case 'FUERA_DE_TOLERANCIA':
+                          mensajeUI = 'Fuera del horario de marcación';
+                          iconoUI = Icons.timer_off_outlined;
+                          break;
+                        case 'SIN_CLASE':
+                          mensajeUI = 'No tienes clases ahora';
+                          iconoUI = Icons.calendar_today_outlined;
+                          break;
+                        case 'ASISTENCIA_YA_REGISTRADA':
+                          mensajeUI = 'Asistencia ya registrada';
+                          iconoUI = Icons.check_circle_outline_rounded;
+                          break;
+                        case 'SIN_CLASE_EN_AULA':
+                          mensajeUI = 'Aula incorrecta';
+                          iconoUI = Icons.wrong_location_outlined;
+                          break;
+                        case 'CUENTA_INACTIVA':
+                          mensajeUI = 'Tu cuenta está inactiva';
+                          iconoUI = Icons.no_accounts_outlined;
+                          break;
+                        default:
+                          mensajeUI = mensajeApi;
+                          iconoUI = Icons.block_rounded;
+                      }
+
+                      return _buildBotonDeshabilitado(
+                        context: context,
+                        texto: mensajeUI,
+                        color: Colors.blueGrey.shade700,
+                        icon: iconoUI,
+                      );
+                    }
+
+                    // Fallback
+                    return _buildBotonDeshabilitado(
+                      context: context,
+                      texto: 'Verificando...',
+                      color: Colors.grey,
+                      icon: Icons.help_outline_rounded,
+                    );
+                  },
                 ),
 
-                const SizedBox(height: 20),
+                // --- ¡NUEVO! BOTÓN DE REFRESH UBICADO AQUÍ ---
+                const SizedBox(height: 20), // Espacio
+                _buildRefreshButton(),
+                // --- FIN NUEVO BOTÓN ---
 
-                // --- Botón Marcar SALIDA ---
-                _buildAsistenciaButton(
-                  context: context,
-                  accion: 'SALIDA',
-                  icon: Icons.logout,
-                  color: Colors.red,
-                  isLoading: _isSalidaLoading,
-                  onPressed: () => _handleMarcarAsistencia('SALIDA', auth), // ¡Pasamos 'auth'!
-                ),
               ],
             ),
           ),
@@ -214,11 +284,10 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  // ... (Tus widgets helper _buildInfoCard, _buildInfoRow, _buildAsistenciaButton quedan igual)
+  // --- Widgets Helper ---
 
-  /// Widget helper para la tarjeta de info
   Widget _buildInfoCard(BuildContext context, Estudiante estudiante) {
-    // ... (Tu método existente)
+    // ... (Este widget no cambia)
     return Card(
       elevation: 3,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
@@ -262,9 +331,8 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  /// Widget helper para las filas de info
   Widget _buildInfoRow(IconData icon, String label, String value) {
-    // ... (Tu método existente)
+    // ... (Este widget no cambia)
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 6.0),
       child: Row(
@@ -287,7 +355,6 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  /// Widget helper para los botones de asistencia
   Widget _buildAsistenciaButton({
     required BuildContext context,
     required String accion,
@@ -296,19 +363,18 @@ class _HomeScreenState extends State<HomeScreen> {
     required bool isLoading,
     required VoidCallback onPressed,
   }) {
-    // ... (Tu método existente)
+    // ... (Este widget no cambia)
     return ElevatedButton.icon(
       style: ElevatedButton.styleFrom(
         backgroundColor: color,
         foregroundColor: Colors.white,
-        minimumSize: const Size(double.infinity, 70), // Botón grande
+        minimumSize: const Size(double.infinity, 70),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(12),
         ),
         elevation: 4,
       ),
-      // Deshabilitamos el botón si el otro está cargando
-      onPressed: (_isEntradaLoading || _isSalidaLoading) ? null : onPressed,
+      onPressed: isLoading ? null : onPressed,
       icon: isLoading
           ? Container(
         width: 24,
@@ -321,11 +387,66 @@ class _HomeScreenState extends State<HomeScreen> {
       )
           : Icon(icon, size: 30),
       label: Text(
-        isLoading ? 'OBTENIENDO GPS...' : 'MARCAR $accion',
+        isLoading ? 'OBTENIENDO GPS...' : 'MARCAR ASISTENCIA',
         style: const TextStyle(
           fontSize: 18,
           fontWeight: FontWeight.bold,
           letterSpacing: 1.2,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildBotonDeshabilitado({
+    required BuildContext context,
+    required String texto,
+    required Color color,
+    required IconData icon,
+  }) {
+    // ... (Este widget no cambia)
+    return ElevatedButton.icon(
+      style: ElevatedButton.styleFrom(
+        backgroundColor: color,
+        foregroundColor: Colors.white70,
+        minimumSize: const Size(double.infinity, 70),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+        ),
+        elevation: 1,
+      ),
+      onPressed: null,
+      icon: Icon(icon, size: 30),
+      label: Text(
+        texto,
+        style: const TextStyle(
+          fontSize: 16,
+          fontWeight: FontWeight.bold,
+          letterSpacing: 1.2,
+        ),
+        textAlign: TextAlign.center,
+      ),
+    );
+  }
+
+  // --- ¡NUEVO WIDGET HELPER PARA EL BOTÓN DE REFRESCAR! ---
+  Widget _buildRefreshButton() {
+    return TextButton.icon(
+      style: TextButton.styleFrom(
+        // Color "juvenil" - usamos un tono acentuado
+        foregroundColor: Colors.deepPurpleAccent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(10),
+        ),
+        padding: const EdgeInsets.symmetric(vertical: 12),
+      ),
+      // Llama a la misma función que el initState
+      onPressed: _iniciarVerificacionEstado,
+      icon: const Icon(Icons.sync_rounded, size: 20),
+      label: const Text(
+        'Refrescar estado',
+        style: TextStyle(
+          fontWeight: FontWeight.bold,
+          fontSize: 15,
         ),
       ),
     );
